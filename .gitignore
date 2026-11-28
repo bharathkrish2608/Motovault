@@ -75,3 +75,9 @@ htmlcov/
 .parcel-cache/
 tmp/
 temp/
+
+# Added per user request
+backend/.env
+backend/venv/
+*.backup
+*.dump

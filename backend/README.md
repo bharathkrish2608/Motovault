@@ -1,44 +1,71 @@
-# MotoVault Backend (Reserved for Milestone 4)
+# MotoVault Backend
 
-## Architecture Overview
-The MotoVault backend is planned as a high-performance RESTful API service built with:
-- **Framework**: Python 3.11+ & Django 5.x
-- **API Engine**: Django REST Framework (DRF)
-- **Database**: PostgreSQL 16
-- **Authentication**: Stateless JWT Authentication (`djangorestframework-simplejwt`)
-- **Media Asset Storage**: Cloudinary SDK (for motorcycle photography & user uploads)
-- **Caching & Background Tasks**: Redis & Celery (for data synchronization and scheduled maintenance alerts)
+Django 5.2 + Django REST Framework + PostgreSQL backend for MotoVault.
 
-## Current Status
-> **Notice**: Backend initialization is intentionally deferred to **Phase 4 (Backend and Database Development)** as part of our phased architectural roadmap.
-> 
-> In this current milestone (Milestone 1), our focus is strictly on foundational repository architecture, system documentation, visual identity, and the frontend landing page MVP.
-> 
-> **Do not initialize Django or create database migrations in this milestone.**
+## Project Structure
 
-## Planned Module Structure
-When initialized in Phase 4, the backend will feature a clean modular architecture:
-```
+```text
 backend/
 ├── manage.py
-├── requirements.txt
 ├── config/
-│   ├── __init__.py
-│   ├── settings/
-│   │   ├── base.py
-│   │   ├── local.py
-│   │   └── production.py
-│   ├── urls.py
-│   └── wsgi.py
+│   ├── settings.py
+│   └── urls.py
 └── apps/
-    ├── authentication/      # Custom user model, JWT auth, user profiles
-    ├── motorcycles/         # Brands, models, variants, specifications, categories
-    ├── garage/              # Owned motorcycles, maintenance logs, expense tracking
-    ├── wishlist/            # Dream bike tracking & price drop alerts
-    └── comparisons/         # Saved comparison sets & scoring algorithms
+    ├── __init__.py
+    ├── accounts/
+    └── motorcycles/
+        ├── models.py
+        ├── serializers.py
+        ├── views.py
+        ├── urls.py
+        ├── tests.py
+        ├── test_api.py
+        ├── test_api_ninjas.py
+        ├── services/
+        │   ├── api_ninjas_client.py
+        │   ├── parsers.py
+        │   └── ingestion.py
+        └── management/
+            └── commands/
+                └── import_motorcycles.py
 ```
 
-For more details on backend system architecture and database design, refer to:
-- [`../docs/03_SYSTEM_ARCHITECTURE.md`](../docs/03_SYSTEM_ARCHITECTURE.md)
-- [`../docs/04_DATABASE_DESIGN.md`](../docs/04_DATABASE_DESIGN.md)
-- [`../docs/05_API_INTEGRATION.md`](../docs/05_API_INTEGRATION.md)
+## Public Catalogue API (`/api/v1/`)
+
+See [`../docs/API_REFERENCE.md`](../docs/API_REFERENCE.md) for full endpoint documentation, query parameters, pagination, and comparison examples.
+
+## API Ninjas Integration
+
+- **Endpoint:** `GET https://api.api-ninjas.com/v1/motorcycles`
+- **Authentication:** `X-Api-Key` header loaded from `API_NINJAS_KEY` in `backend/.env` (never committed or exposed).
+- **Hierarchy Mapping:** `Brand` → `MotorcycleModel` → `MotorcycleGeneration` → `MotorcycleYear` → `MotorcycleVariant` + `MotorcycleSpecification`.
+- **Idempotency & Verification:**
+  - Stores raw JSON in `MotorcycleVariant.raw_api_payload` and SHA-256 checksum in `payload_hash`.
+  - Newly imported records start as `UNVERIFIED` (or `NEEDS_REVIEW` if generation displacement diverges by `> 15cc`).
+  - Manually `VERIFIED` records are never overwritten by API Ninjas imports.
+  - Indian pricing (`MotorcyclePrice`) is kept strictly separate and is never generated from API Ninjas data.
+
+### Running the Import Command
+
+Always start with `--dry-run` or `--limit` to avoid consuming unnecessary quota:
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe .\manage.py import_motorcycles --make "Royal Enfield" --year 2024 --limit 5 --dry-run
+```
+
+To perform an actual import:
+
+```powershell
+.\venv\Scripts\python.exe .\manage.py import_motorcycles --make "Royal Enfield" --year 2024 --limit 5
+```
+
+Supported flags: `--make`, `--model` (at least one required), `--year`, `--offset`, `--limit`, `--dry-run`.
+
+## Running Checks & Tests
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe .\manage.py check
+.\venv\Scripts\python.exe .\manage.py test --verbosity=2
+```
